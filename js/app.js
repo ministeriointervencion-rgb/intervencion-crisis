@@ -1,4 +1,5 @@
 import { descartarReportesIniciales } from './semilla.js';
+import { cargarReportesPendientes } from './por-cargar.js';
 import { vistaLista } from './vistas/lista.js';
 import { vistaFormulario } from './vistas/formulario.js';
 import { vistaDocumento } from './vistas/documento.js';
@@ -30,6 +31,11 @@ window.addEventListener('hashchange', mostrar);
     await descartarReportesIniciales();
   } catch (err) {
     console.error('No se pudieron descartar los reportes iniciales', err);
+  }
+  try {
+    await cargarReportesPendientes();
+  } catch (err) {
+    console.error('No se pudieron cargar los reportes pendientes', err);
   }
   await mostrar();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
