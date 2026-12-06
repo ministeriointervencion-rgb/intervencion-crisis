@@ -64,7 +64,7 @@ export const AREAS_EXTERNAS = ['Bautisterio', 'Periferia templo', 'Mana'];
 // El sótano se entra por el lobby: tiene aulas, un aula debajo del altar y dos zonas laterales
 // con salida de emergencia hacia afuera (la norte da detrás del parqueo administrativo; la sur da a Mana).
 export const AREAS_INTERNAS = [
-  'Estación 1',
+  'Estación 2',
   'Sótano: aulas', 'Sótano: aula debajo del altar',
   'Sótano zona norte: salida de emergencia (da detrás del parqueo administrativo)',
   'Sótano zona sur: salida de emergencia (da a Mana)',
@@ -75,7 +75,7 @@ export const AREAS_INTERNAS = [
   'Las aulas Horeb Kids',
 ];
 
-// Fotos fijas de la Estación 1: cómo se recibe al abrir el servicio y cómo se entrega al cerrar
+// Fotos fijas de la Estación 2: cómo se recibe al abrir el servicio y cómo se entrega al cerrar
 export const ESTADO_APERTURA = ['En orden', 'Desordenada', 'Sucia', 'Faltan insumos', 'Camilla dañada'];
 export const ESTADO_CIERRE = ['En perfecto orden', 'Limpia', 'Insumos repuestos', 'Basura retirada'];
 
@@ -83,9 +83,9 @@ export const ESTADO_CIERRE = ['En perfecto orden', 'Limpia', 'Insumos repuestos'
 export const MOTIVOS_TRASLADO = ['Movilidad reducida', 'Se sintió mal'];
 export const MEDIOS_TRASLADO = ['Silla de ruedas', 'Bastón', 'Caminando acompañado', 'Camilla'];
 export const ORIGENES_TRASLADO = ['Lobby', 'Parqueo', 'Entrada principal', 'Dentro del templo', 'Baño'];
-export const DESTINOS_TRASLADO = ['Dentro del templo', 'Baño', 'Estación 1', 'Salida / vehículo'];
+export const DESTINOS_TRASLADO = ['Dentro del templo', 'Baño', 'Estación 2', 'Salida / vehículo'];
 
-// Asistencia a pacientes: cómo llegó a la Estación 1 y cómo evolucionó
+// Asistencia a pacientes: cómo llegó a la Estación 2 y cómo evolucionó
 export const LLEGADAS_PACIENTE = ['Por sus propios medios', 'Lo trajo un servidor', 'En silla de ruedas', 'En camilla', 'Acompañado de un familiar'];
 export const EVOLUCIONES = ['Mejoró', 'Estable', 'Se refirió a un centro médico', 'Se retiró por su cuenta'];
 
@@ -188,7 +188,7 @@ export function reporteNuevo(lugares = LUGARES_DE_PARTIDA) {
 // los puestos eran fijos (r.servidores) y ahora son una lista con nombre y persona (r.puestos);
 // no había asistencia de servidores, ni estado de cada área, ni hora/doctora/llegada/evolución/fotos del paciente,
 // ni ministración del paciente (la oración iba como tratamiento), ni comentario del versículo.
-// Los números se anotaban en tres sitios (resumen, Estación 1 y templo) y ahora van en un solo conteo.
+// Los números se anotaban en tres sitios (resumen, Estación 2 y templo) y ahora van en un solo conteo.
 function unirConteos(r, conteosEstacion) {
   const res = r.resumen || {};
   const templo = r.templo || {};
@@ -231,6 +231,10 @@ function sinLiberacion({ liberacion, ...conteos }) {
   return conteos;
 }
 
+// La estación del ministerio ahora es la Estación 2: lo guardado como «Estación 1» se lee como «Estación 2»
+export const estacionNueva = t => (typeof t === 'string' ? t.replace(/Estación 1(?!\d)/g, 'Estación 2') : t);
+const conEstacionNueva = a => ({ ...a, nombre: estacionNueva(a.nombre) });
+
 export function normalizar(r) {
   if (!r) return r;
   const { estacion1: doctoraVieja = '', ...servidores } = r.servidores || {};
@@ -250,9 +254,10 @@ export function normalizar(r) {
     versiculos: (r.versiculos || []).map(v => ({ ...versiculoNuevo(), ...v })),
     apertura: r.apertura || { foto: '', nota: '' },
     cierre: r.cierre || { foto: '', nota: '' },
-    areasExternas: (r.areasExternas || []).map(a => ({ ...areaNueva(), ...a, estado: estadoDe(a) })),
-    areasInternas: (r.areasInternas || []).map(a => ({ ...areaNueva(), ...a, estado: estadoDe(a) })),
-    traslados: r.traslados || (discapacidad || []).map(p => ({ ...trasladoNuevo(), desde: '', nombre: p.nombre, medio: p.detalle || '' })),
+    areasExternas: (r.areasExternas || []).map(a => conEstacionNueva({ ...areaNueva(), ...a, estado: estadoDe(a) })),
+    areasInternas: (r.areasInternas || []).map(a => conEstacionNueva({ ...areaNueva(), ...a, estado: estadoDe(a) })),
+    traslados: (r.traslados || (discapacidad || []).map(p => ({ ...trasladoNuevo(), desde: '', nombre: p.nombre, medio: p.detalle || '' })))
+      .map(t => ({ ...t, desde: estacionNueva(t.desde), hacia: estacionNueva(t.hacia) })),
   };
 }
 

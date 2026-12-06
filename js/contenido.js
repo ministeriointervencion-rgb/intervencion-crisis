@@ -47,8 +47,8 @@ export function contenido(r) {
     ['Finalización', valor(horaBonita(r.fin))],
     ['Rendimiento', valor(r.rendimiento)],
     ['Supervisión general', valor(r.supervision)],
-    ['Doctoras en la Estación 1', valor(r.doctoras)],
-    ['Estación 1 al recibirla', valor(estacion(r.apertura, verFotos))],
+    ['Doctoras en la Estación 2', valor(r.doctoras)],
+    ['Estación 2 al recibirla', valor(estacion(r.apertura, verFotos))],
   ] });
   sub('Servidores en cada puesto');
   b.push({ tipo: 'pares', filas: r.puestos.map(p => [p.nombre, valor(p.persona)]) });
@@ -65,7 +65,7 @@ export function contenido(r) {
   if (r.pacientes.length) r.pacientes.forEach(p => b.push({ tipo: 'paciente', ...p, tx: tratamiento(r, p.tx), hora: horaBonita(p.hora), verFotos: verFotos(p.fotos) }));
   else b.push(ninguno('No hubo pacientes con datos registrados.'));
   if (r.medicamentosActivos) {
-    sub('Personas que solicitaron medicamentos en la Estación 1');
+    sub('Personas que solicitaron medicamentos en la Estación 2');
     const medicamentos = r.medicamentos.filter(p => lleno(p.nombre) || lleno(p.detalle));
     b.push(medicamentos.length ? { tipo: 'vinetas', items: medicamentos.map(p => [p.nombre, p.detalle].filter(lleno).join(' — ')) } : ninguno('Ninguna.'));
   }
@@ -107,7 +107,7 @@ export function contenido(r) {
     versiculos.forEach(v => b.push({ tipo: 'versiculo', cita: v.cita, texto: v.texto, comentario: v.comentario }));
   }
   titulo('Cierre del servicio');
-  b.push({ tipo: 'pares', filas: [['Estación 1 al entregarla', valor(estacion(r.cierre, verFotos))]] });
+  b.push({ tipo: 'pares', filas: [['Estación 2 al entregarla', valor(estacion(r.cierre, verFotos))]] });
 
   titulo('Fotos del servicio');
   b.push(fotos.length ? { tipo: 'collage', fotos } : ninguno('No se subieron fotos.'));
@@ -126,7 +126,7 @@ export function filasResumen(r) {
   ];
 }
 
-// Cómo estaba la Estación 1 al abrir o al cerrar, con el número de su foto en el collage
+// Cómo estaba la Estación 2 al abrir o al cerrar, con el número de su foto en el collage
 export const estacion = ({ foto, nota }, verFotos) => [lleno(nota) ? String(nota).trim() : '', foto ? 'Foto ' + verFotos([foto]) : '']
   .filter(Boolean).join('\n');
 
@@ -138,7 +138,7 @@ const corto = nombre => String(nombre || '').replace(/\s*\(.*\)\s*$/, '');
 export function fotosDelReporte(r) {
   const fotos = [];
   const poner = (ids, pie) => [].concat(ids || []).filter(Boolean).forEach(id => fotos.push({ id, n: fotos.length + 1, pie }));
-  poner(r.apertura?.foto, 'Estación 1 al recibirla');
+  poner(r.apertura?.foto, 'Estación 2 al recibirla');
   for (const a of [...r.areasExternas, ...r.areasInternas]) {
     poner(a.fotos, corto(a.nombre) + (a.fotosCorreccion?.length ? ': antes' : ''));
     poner(a.fotosCorreccion, corto(a.nombre) + ': corregido');
@@ -146,7 +146,7 @@ export function fotosDelReporte(r) {
   r.pacientes.forEach((p, i) => poner(p.fotos, 'Paciente: ' + (p.nombre || i + 1)));
   r.traslados.forEach((t, i) => poner(t.fotos, 'Traslado: ' + (t.nombre || i + 1)));
   r.fotos.forEach(f => poner(f.id, lleno(f.nota) ? f.nota : 'Servicio'));
-  poner(r.cierre?.foto, 'Estación 1 al entregarla');
+  poner(r.cierre?.foto, 'Estación 2 al entregarla');
   return fotos;
 }
 
@@ -213,13 +213,13 @@ export function sintesis(r) {
     sinPersona.length ? 'Puestos sin persona: ' + enLista(sinPersona) : '',
   ]);
 
-  // Estación 1 y pacientes
+  // Estación 2 y pacientes
   const pacientes = r.pacientes;
   const motivos = repetidos(pacientes.map(p => (lleno(p.dx) ? p.dx : p.px)));
   const evolucion = repetidos(pacientes.map(p => p.evolucion));
   const referidos = pacientes.map((p, i) => [p, i]).filter(([p]) => /refiri/i.test(p.evolucion)).map(([p, i]) => p.nombre || `paciente ${i + 1}`);
   const ministrados = pacientes.filter(p => lleno(p.ministracion)).length;
-  tema('Estación 1 y pacientes', [
+  tema('Estación 2 y pacientes', [
     [lleno(r.apertura.nota) ? 'Se recibió: ' + primeraLinea(r.apertura.nota) : '', lleno(r.cierre.nota) ? 'Se entregó: ' + primeraLinea(r.cierre.nota) : ''].filter(Boolean).join(' · '),
     lleno(r.doctoras) ? 'Doctoras: ' + r.doctoras : '',
     pacientes.length ? cuantos(pacientes.length, 'paciente con ficha', 'pacientes con ficha') + (motivos ? ': ' + motivos : '') : 'No hubo pacientes con ficha.',
@@ -227,7 +227,7 @@ export function sintesis(r) {
     referidos.length ? 'Referidos a un centro médico: ' + enLista(referidos) : '',
     ministrados ? `Se les oró o ministró a ${ministrados} de ${pacientes.length}` : '',
   ]);
-  if (MALA_APERTURA.test(r.apertura.nota)) atencion.push('La Estación 1 se recibió: ' + primeraLinea(r.apertura.nota));
+  if (MALA_APERTURA.test(r.apertura.nota)) atencion.push('La Estación 2 se recibió: ' + primeraLinea(r.apertura.nota));
   if (referidos.length) atencion.push((referidos.length === 1 ? 'Referido' : 'Referidos') + ' a un centro médico: ' + enLista(referidos));
 
   // Traslados

@@ -127,7 +127,7 @@ const hoja = (pestana, titulo, cuerpo, ayuda = '', clase = '') => `
     ${cuerpo}
   </section>`;
 
-// Foto fija de la Estación 1 (apertura o cierre) con respuestas rápidas
+// Foto fija de la Estación 2 (apertura o cierre) con respuestas rápidas
 function fotoFija(r, c, clave, titulo, ayuda, estados) {
   const { foto, nota } = r[clave];
   return hoja(clave === 'apertura' ? 'Apertura' : 'Cierre', titulo, `
@@ -192,7 +192,7 @@ function pasoServicio(r, c) {
       </div>
       <datalist id="lista-temas">${c.s.temas.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`,
       'Toca para elegir. Solo escribe si no está en las opciones.')
-    + fotoFija(r, c, 'apertura', 'Foto de la Estación 1 al recibirla',
+    + fotoFija(r, c, 'apertura', 'Foto de la Estación 2 al recibirla',
       'Al llegar, toma una foto de cómo recibieron la estación, antes de tocar nada.', ESTADO_APERTURA);
 }
 
@@ -247,10 +247,10 @@ function cuentaConteo(r) {
 }
 
 // Un solo lugar para todos los números del servicio. El templo tiene 4 estaciones de primeros auxilios,
-// cada una de un servicio distinto; la del ministerio es la Estación 1 (donde están las doctoras).
+// cada una de un servicio distinto; la del ministerio es la Estación 2 (donde están las doctoras).
 function pasoAsistencias(r) {
   return hoja('Asistencias', 'Conteo de asistencias del servicio', `
-      <div style="margin:4px 0 14px">${persona('doctoras', 'Doctoras en la Estación 1', r.doctoras)}</div>
+      <div style="margin:4px 0 14px">${persona('doctoras', 'Doctoras en la Estación 2', r.doctoras)}</div>
       <label class="cotejo"><input type="checkbox" data-accion="medicamentos" ${r.medicamentosActivos ? 'checked' : ''}>
         <span>Se entregan medicamentos en este servicio <small>(lo marca la doctora)</small></span></label>
       ${gruposDe(r).map((g, i) => `
@@ -288,7 +288,7 @@ function pasoPacientes(r, c) {
       </div>`),
     'La doctora explica cómo llegó el paciente, por qué y cómo lo trataron, y cómo evolucionó. Al final queda anotado si se le oró y se le ministró.')
     + `<datalist id="lista-diagnosticos">${c.s.diagnosticos.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`
-    + (r.medicamentosActivos ? hoja('Medicamentos', 'Personas que solicitaron medicamentos en la Estación 1', fichas(r, 'medicamentos', 'Solicitud', (p, b) => `
+    + (r.medicamentosActivos ? hoja('Medicamentos', 'Personas que solicitaron medicamentos en la Estación 2', fichas(r, 'medicamentos', 'Solicitud', (p, b) => `
       <div class="rejilla">
         ${texto(b + '.nombre', 'Nombre', p.nombre, 'autocomplete="off"')}
         ${texto(b + '.detalle', 'Medicamento entregado', p.detalle)}
@@ -309,9 +309,9 @@ function pasoTraslados(r, c) {
       ${opciones('Cómo se trasladó', b + '.medio', MEDIOS_TRASLADO, t.medio)}
       ${opciones('Área donde se recogió', b + '.desde', ORIGENES_TRASLADO, t.desde, true)}
       ${opciones('Área a la que se llevó', b + '.hacia', DESTINOS_TRASLADO, t.hacia, true)}
-      ${area(b + '.nota', 'Detalles (opcional)', t.nota, 'placeholder="Ej.: se sintió mareada; la Dra. la revisó en la Estación 1"')}
+      ${area(b + '.nota', 'Detalles (opcional)', t.nota, 'placeholder="Ej.: se sintió mareada; la Dra. la revisó en la Estación 2"')}
       ${fotosDe(b + '.fotos', t.fotos, c, 'Foto del traslado')}`),
-    'Personas con movilidad reducida que el equipo del lobby lleva en silla de ruedas, y personas que se sintieron mal y fueron llevadas a la Estación 1 para que la doctora las revise.');
+    'Personas con movilidad reducida que el equipo del lobby lleva en silla de ruedas, y personas que se sintieron mal y fueron llevadas a la Estación 2 para que la doctora las revise.');
 }
 
 function listaAreas(r, c, clave, titulo) {
@@ -405,7 +405,7 @@ function pasoCierre(r, c) {
       </div>`, 'Otras fotos del servicio que no son de un paciente, un traslado o un hallazgo.')
     + hoja('Rendimiento', 'Rendimiento del servicio', opciones('¿Cómo salió el servicio?', 'rendimiento', RENDIMIENTOS, r.rendimiento),
       'Sale en la tabla «Desarrollo» del Word.')
-    + fotoFija(r, c, 'cierre', 'Foto de la Estación 1 en perfecto orden',
+    + fotoFija(r, c, 'cierre', 'Foto de la Estación 2 en perfecto orden',
       'Lo último del servicio: deja la estación en perfecto orden y toma la foto. Con ella se cierra el expediente.', ESTADO_CIERRE);
 }
 
@@ -764,7 +764,7 @@ export async function vistaFormulario(raiz, id) {
     if (!r.equipo) { irPaso(0); aviso('Falta elegir qué equipo está reportando'); return; }
     if (!r.fecha) { irPaso(0); aviso('Falta la fecha del servicio'); return; }
     const faltan = [!r.apertura.foto && 'apertura', !r.cierre.foto && 'cierre'].filter(Boolean);
-    if (faltan.length && !confirm(`Falta la foto de ${faltan.join(' y la de ')} de la Estación 1.\n\n¿Guardar el expediente de todas formas?`)) {
+    if (faltan.length && !confirm(`Falta la foto de ${faltan.join(' y la de ')} de la Estación 2.\n\n¿Guardar el expediente de todas formas?`)) {
       irPaso(faltan[0] === 'apertura' ? 0 : PASOS.length - 1);
       return;
     }

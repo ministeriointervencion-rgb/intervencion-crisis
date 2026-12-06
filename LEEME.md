@@ -1,7 +1,7 @@
 # Intervención en Crisis — Expedientes de servicio
 
 Programa del Ministerio de Intervención en Crisis (Ministerio Internacional Monte de Dios Horeb)
-para llenar el reporte de cada servicio: equipo, puestos, asistencia de servidores, Estación 1,
+para llenar el reporte de cada servicio: equipo, puestos, asistencia de servidores, Estación 2,
 pacientes, traslados, recorrido de áreas con hallazgos, fotos y cierre. Descarga cada expediente en Word.
 
 ## Cómo se usa

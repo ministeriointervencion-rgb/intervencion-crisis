@@ -437,13 +437,13 @@ async function partesDelReporte(p, r, { abre = [], dondeFotos = 'al final', titu
     ['Inicio', horaBonita(r.inicio) || '---'],
     ['Finalización', horaBonita(r.fin) || '---'],
     ['Rendimiento', r.rendimiento || '---'],
-    ['Estación 1 al recibirla', estacion(r.apertura, verFotos) || '---'],
-    ['Estación 1 al entregarla', estacion(r.cierre, verFotos) || '---'],
+    ['Estación 2 al recibirla', estacion(r.apertura, verFotos) || '---'],
+    ['Estación 2 al entregarla', estacion(r.cierre, verFotos) || '---'],
   ]), espacio());
 
   poner(par('Supervisión General', r.supervision || '---'));
   poner(tabla(['Equipo de Servicio', columnaDia], [
-    ['Estación 1', r.doctoras || '---'],
+    ['Estación 2', r.doctoras || '---'],
     ...r.puestos.map(x => [x.nombre, x.persona || '---']),
   ]), espacio());
 
@@ -457,7 +457,7 @@ async function partesDelReporte(p, r, { abre = [], dondeFotos = 'al final', titu
   }
 
   const totalEstacion = renglones(TABLA_ESTACION).reduce((s, [k]) => s + numero(r.conteos[k]), 0);
-  poner(negrita('Pacientes asistidos en la estación 1:'), tablaConteo(TABLA_ESTACION, ['Total', totalEstacion]), espacio());
+  poner(negrita('Pacientes asistidos en la estación 2:'), tablaConteo(TABLA_ESTACION, ['Total', totalEstacion]), espacio());
 
   poner(negrita('Asistencias dentro del templo:'), await p.cartel(r, 'templo'), tablaConteo(TABLA_TEMPLO), espacio());
 
@@ -509,7 +509,7 @@ async function partesDelReporte(p, r, { abre = [], dondeFotos = 'al final', titu
 
   if (r.medicamentosActivos) {
     const medicamentos = r.medicamentos.filter(x => lleno(x.nombre) || lleno(x.detalle));
-    poner(par('Personas que solicitaron medicamentos en la estación 1', String(medicamentos.length)));
+    poner(par('Personas que solicitaron medicamentos en la estación 2', String(medicamentos.length)));
     poner(numerada(medicamentos.map(x => [x.nombre, x.detalle].filter(lleno).join(' — '))));
   }
   poner(par('Datos de niños extraviados', lleno(r.ninosDatos) ? r.ninosDatos : '0'));
