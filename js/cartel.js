@@ -15,7 +15,6 @@ const TARJETAS = {
   inmovilizaciones: ['INMOVILIZACIONES', 'Atención de lesiones', 'trauma'],
   medicamentos: ['SOLICITUD DE MEDICAMENTOS', 'Atención farmacológica', 'medicamentos'],
   sanidad: ['SANIDAD', 'Intervenciones de sanidad', 'otras'],
-  liberacion: ['LIBERACIÓN', 'Intervenciones de liberación', 'liberacion'],
   ministracion: ['MINISTRACIÓN', 'Acompañamiento espiritual', 'ministracion'],
   oraciones: ['ORACIÓN', 'Intervenciones espirituales', 'oracion'],
   sillaRuedas: ['ACOMPAÑAMIENTO SILLAS DE RUEDAS', 'Apoyo a movilidad reducida', 'sillaRuedas'],

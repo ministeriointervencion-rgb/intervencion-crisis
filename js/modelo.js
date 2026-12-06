@@ -25,7 +25,6 @@ export const GRUPOS_ASISTENCIA = [
   ] },
   { titulo: 'Espiritual', items: [
     ['sanidad', 'Sanidad'],
-    ['liberacion', 'Liberación'],
     ['ministracion', 'Ministración'],
     ['oraciones', 'Oraciones'],
   ] },
@@ -204,7 +203,7 @@ function unirConteos(r, conteosEstacion) {
     inmovilizaciones: primero(res.inmovilizaciones),
     medicamentos: primero(est.medicamentos, res.medicamentos),
     sanidad: primero(est.sanidad, res.sanidad),
-    liberacion: primero(est.liberacion, res.liberacion),
+    ministracion: primero(est.liberacion, res.liberacion),
     oraciones: primero(templo.oraciones),
     sillaRuedas: primero(templo.sillaRuedas, res.sillasRuedas),
     baston: primero(templo.baston, res.bastones),
@@ -226,6 +225,12 @@ function pasarOracion(p) {
   };
 }
 
+// El departamento no hace liberación: lo que se anotó como «Liberación» se suma a «Ministración»
+function sinLiberacion({ liberacion, ...conteos }) {
+  if (numero(liberacion)) conteos.ministracion = String(numero(conteos.ministracion) + numero(liberacion));
+  return conteos;
+}
+
 export function normalizar(r) {
   if (!r) return r;
   const { estacion1: doctoraVieja = '', ...servidores } = r.servidores || {};
@@ -236,7 +241,7 @@ export function normalizar(r) {
     ...n,
     puestos: r.puestos || SERVIDORES.map(([k, t]) => ({ nombre: t, persona: servidores[k] || '' })),
     doctoras: r.doctoras ?? estacion1?.doctoras ?? previa?.doctoras ?? doctoraVieja,
-    conteos: r.conteos ? { ...vacios(CONTEOS), ...r.conteos } : unirConteos(r, estacion1?.conteos || previa?.conteos || estacion),
+    conteos: r.conteos ? sinLiberacion({ ...vacios(CONTEOS), ...r.conteos }) : unirConteos(r, estacion1?.conteos || previa?.conteos || estacion),
     medicamentosActivos: !!r.medicamentosActivos,
     rendimiento: r.rendimiento || '',
     pacientes: sinEstacion(r.pacientes).map(p => pasarOracion({ ...pacienteNuevo(), ...p })),

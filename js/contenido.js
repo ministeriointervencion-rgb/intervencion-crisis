@@ -151,11 +151,12 @@ export function fotosDelReporte(r) {
 }
 
 // «n.º 3, 4 (al final)»: dónde están en el collage las fotos de un paciente, un traslado o un hallazgo
-export function referenciaFotos(fotos) {
+// (en el Word unificado, «al final del sábado 21», porque cada día lleva sus fotos)
+export function referenciaFotos(fotos, donde = 'al final') {
   const numeros = new Map(fotos.map(f => [f.id, f.n]));
   return ids => {
     const n = (ids || []).map(id => numeros.get(id)).filter(Boolean);
-    return n.length ? `n.º ${n.join(', ')} (al final)` : '';
+    return n.length ? `n.º ${n.join(', ')} (${donde})` : '';
   };
 }
 

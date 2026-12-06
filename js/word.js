@@ -2,12 +2,15 @@
 // del ministerio: portada azul con el logo, Visión y Misión, una hoja de síntesis para los líderes,
 // resumen con el cartel, tablas con rayas, el recorrido del día y al final todas las fotos en un collage
 // numerado. Hoja A4, márgenes de 3 cm, letra Aptos.
+// Hay dos formas: un reporte solo (descargarWord) o varios servicios unidos en un solo documento, por
+// ejemplo los días de una conferencia (descargarWordUnificado): portada, Visión y Misión y una síntesis
+// general una sola vez, y después cada día completo (síntesis, detalle y fotos) antes de empezar el siguiente.
 import { leer } from './almacen.js';
 import { nombreArchivo, datosTraslado, tratamiento, sintesis, fotosDelReporte, referenciaFotos, estacion } from './contenido.js';
 import { cartelPng } from './cartel.js';
 import {
   IGLESIA, MINISTERIO, VISION, MISION, ASISTENCIA, CORRECCIONES,
-  diaSemana, fechaCorta, horaBonita, gruposDe, numero, totalAsistencias,
+  diaSemana, fechaCorta, horaBonita, gruposDe, numero, totalAsistencias, cifras,
 } from './modelo.js';
 import { descargar, lleno } from './util.js';
 
@@ -16,6 +19,8 @@ const LETRA = 'Aptos';
 const LETRA_PORTADA = 'Aptos Display';
 const CM3 = 1701; // 3 cm en veinteavos de punto
 const ANCHO_TEXTO = 11906 - 2 * CM3; // A4 menos los márgenes
+const MARGEN_PORTADA = { top: 760, bottom: 600 };
+const MARGEN_NORMAL = { top: 1200, bottom: 1134 };
 
 // Renglones de cada tabla, en el orden del Word del ministerio
 const TABLA_GENERAL = [
@@ -25,12 +30,12 @@ const TABLA_GENERAL = [
   ['muletas', 'Acompañamiento de personal con discapacidad muletas'],
   ['acompanamientos', 'Acompañamientos'], ['psicomotriz', 'Asistencia a personas con discapacidad psicomotrices'],
   ['curas', 'Curas'], ['inmovilizaciones', 'Inmovilizaciones'], ['presion', 'Toma tensión arterial'],
-  ['sanidad', 'Sanidad'], ['liberacion', 'Liberación'], ['ministracion', 'Ministración'], ['oraciones', 'Oración'],
+  ['sanidad', 'Sanidad'], ['ministracion', 'Ministración'], ['oraciones', 'Oración'],
   ['ninos', 'Niños extraviados'],
 ];
 const TABLA_ESTACION = [
   ['trauma', 'Traumas'], ['clinicos', 'Clínicos'], ['curas', 'Curas'], ['inmovilizaciones', 'Inmovilizaciones'],
-  ['presion', 'Toma tensión arterial'], ['liberacion', 'Liberación'], ['sanidad', 'Sanidad'],
+  ['presion', 'Toma tensión arterial'], ['sanidad', 'Sanidad'],
   ['ministracion', 'Ministración'], ['oraciones', 'Oración'], ['medicamentos', 'Solicitud de medicamentos'],
   ['ninos', 'Niños extraviados'],
 ];
@@ -42,6 +47,13 @@ const TABLA_TEMPLO = [
 
 const ETIQUETA_ASISTENCIA = Object.fromEntries(ASISTENCIA);
 const ETIQUETA_CORRECCION = Object.fromEntries(CORRECCIONES);
+
+// Cómo se nombra cada servicio
+const diaCorto = r => `${diaSemana(r.fecha)} ${Number(r.fecha.slice(8))}`; // «Sábado 21»
+const columnaDe = r => (r.turno ? `${diaCorto(r)}\n${r.turno}` : diaCorto(r)); // encabezado de columna
+const servicioDe = r => `${diaSemana(r.fecha)} ${fechaCorta(r.fecha)}${r.turno ? ' · ' + r.turno : ''}`;
+const sinRepetir = valores => [...new Set(valores.filter(lleno).map(v => String(v).trim()))];
+const enOrden = reportes => [...reportes].sort((a, b) => (a.fecha + a.turno).localeCompare(b.fecha + b.turno) || a.creado - b.creado);
 
 let cargando;
 function cargarLibreria() {
@@ -121,88 +133,91 @@ async function fotoDelCollage(blob, f, ancho, alto) {
   return jpg.arrayBuffer();
 }
 
-export async function descargarWord(r) {
-  const d = await cargarLibreria();
+// Las piezas con que se arma cualquier Word del ministerio (párrafos, tablas, portada, collage…)
+function piezas(d) {
   const {
-    Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, WidthType, AlignmentType,
+    Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, WidthType, AlignmentType,
     BorderStyle, ShadingType, HeightRule, VerticalAlign, TableLayoutType, TabStopType,
   } = d;
+  const p = {};
 
-  const enUso = new Set(gruposDe(r).flatMap(g => g.items.map(([k]) => k)));
-  const renglones = lista => lista.filter(([k]) => enUso.has(k));
-  const dia = `${diaSemana(r.fecha)} ${Number(r.fecha.slice(8))}`;
-
-  // ---------- piezas de texto ----------
-  const corridas = (texto, opciones = {}) => String(texto).split('\n')
+  // ---------- texto ----------
+  p.corridas = (texto, opciones = {}) => String(texto).split('\n')
     .map((linea, i) => new TextRun({ text: linea, break: i ? 1 : 0, ...opciones }));
-  const parrafo = (hijos, { justificado = false, despues = 160, antes = 0, pegado = false } = {}) => new Paragraph({
+  p.parrafo = (hijos, { justificado = false, despues = 160, antes = 0, pegado = false } = {}) => new Paragraph({
     alignment: justificado ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
     spacing: { before: antes, after: despues, line: 276 },
     keepNext: pegado,
     children: hijos,
   });
   // Los títulos en negrita van siempre en la misma hoja que lo que tienen debajo
-  const negrita = (texto, opciones) => parrafo(corridas(texto, { bold: true }), { pegado: true, ...opciones });
-  const texto = (t, opciones) => parrafo(corridas(t), opciones);
+  p.negrita = (texto, opciones) => p.parrafo(p.corridas(texto, { bold: true }), { pegado: true, ...opciones });
+  p.texto = (t, opciones) => p.parrafo(p.corridas(t), opciones);
   // «Etiqueta: valor», con la etiqueta en negrita
-  const par = (k, v, opciones) => parrafo([new TextRun({ text: k + ': ', bold: true }), ...corridas(v)], opciones);
+  p.par = (k, v, opciones) => p.parrafo([new TextRun({ text: k + ': ', bold: true }), ...p.corridas(v)], opciones);
   // Lista numerada a mano (1., 2., …) con sangría francesa; cada elemento puede tener varias líneas
-  const numerada = (items, despues = 120) => items.map((lineasItem, i) => new Paragraph({
+  p.numerada = (items, despues = 120) => items.map((lineasItem, i) => new Paragraph({
     spacing: { after: despues, line: 276 },
     indent: { left: 720, hanging: 360 },
     tabStops: [{ type: TabStopType.LEFT, position: 720 }],
-    children: [new TextRun({ text: `${i + 1}.\t` }), ...corridas([].concat(lineasItem).filter(lleno).join('\n'))],
+    children: [new TextRun({ text: `${i + 1}.\t` }), ...p.corridas([].concat(lineasItem).filter(lleno).join('\n'))],
   }));
-  const ninguno = () => texto('Ninguno.');
+  p.espacio = () => p.parrafo([], { despues: 120 });
+  p.chico = (t, opciones = {}) => new TextRun({ text: t, size: 20, ...opciones });
+  p.encabezado = (t, tamano = 36, despues = 40) => new Paragraph({
+    spacing: { after: despues }, keepNext: true,
+    children: [new TextRun({ text: t, font: LETRA_PORTADA, bold: true, size: tamano, color: AZUL })],
+  });
+  p.gris = (t, opciones = {}, despues = 40) => p.parrafo([new TextRun({ text: t, color: '595959', ...opciones })], { despues });
 
   // ---------- tablas con rayas, como en el Word del ministerio ----------
   const raya = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
   const sinRaya = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  p.sinRayas = { top: sinRaya, bottom: sinRaya, left: sinRaya, right: sinRaya, insideHorizontal: sinRaya, insideVertical: sinRaya };
   const celda = (t, { negrita: n = false, centro = false, ancho } = {}) => new TableCell({
     width: { size: ancho, type: WidthType.DXA },
     margins: { top: 20, bottom: 20, left: 100, right: 100 },
     verticalAlign: VerticalAlign.CENTER,
     children: [new Paragraph({
       alignment: centro ? AlignmentType.CENTER : AlignmentType.LEFT,
-      children: corridas(t, { bold: n, size: 20 }),
+      children: p.corridas(t, { bold: n, size: 20 }),
     })],
   });
-  function tabla(encabezado, filas, anchos = [5900, ANCHO_TEXTO - 5900]) {
-    const fila = (valores, esEncabezado) => new TableRow({
+  // La primera columna lleva el nombre; las demás, los valores (una por servicio y, si hay, el total)
+  p.tabla = (encabezado, filas, anchos) => {
+    if (!anchos) {
+      const primera = encabezado.length > 2 ? 3900 : 5900;
+      const resto = Math.floor((ANCHO_TEXTO - primera) / (encabezado.length - 1));
+      anchos = [ANCHO_TEXTO - resto * (encabezado.length - 1), ...Array(encabezado.length - 1).fill(resto)];
+    }
+    const fila = (valores, esEncabezado, resaltada) => new TableRow({
       tableHeader: esEncabezado,
       cantSplit: true,
-      children: valores.map((v, i) => celda(v, { negrita: esEncabezado, centro: esEncabezado || i > 0, ancho: anchos[i] })),
+      children: valores.map((v, i) => celda(v, { negrita: esEncabezado || resaltada, centro: esEncabezado || i > 0, ancho: anchos[i] })),
     });
     return new Table({
       width: { size: ANCHO_TEXTO, type: WidthType.DXA },
       columnWidths: anchos,
       layout: TableLayoutType.FIXED,
       borders: { top: raya, bottom: raya, left: raya, right: raya, insideHorizontal: raya, insideVertical: raya },
-      rows: [fila(encabezado, true), ...filas.map(f => fila(f, false))],
+      rows: [fila(encabezado, true), ...filas.map(f => fila(f, false, f.resaltada))],
     });
-  }
-  const columnaDia = r.turno ? `${dia}\n${r.turno}` : dia;
-  const tablaConteo = (lista, conTotal) => tabla(['Asistencia', columnaDia], [
-    ...renglones(lista).map(([k, t]) => [t, String(numero(r.conteos[k]))]),
-    ...(conTotal ? [[conTotal[0], String(conTotal[1])]] : []),
-  ]);
-  const espacio = () => parrafo([], { despues: 120 });
+  };
 
   // ---------- imágenes ----------
-  const imagen = (img, anchoPx) => new ImageRun({
+  p.imagen = (img, anchoPx) => new ImageRun({
     data: img.datos,
     transformation: { width: anchoPx, height: Math.round(anchoPx * img.alto / img.ancho) },
   });
-  const cartel = async tipo => new Paragraph({
+  p.cartel = async (r, tipo) => new Paragraph({
     alignment: AlignmentType.CENTER,
     spacing: { after: 240 },
-    children: [imagen(await cartelPng(r, tipo), 567)],
+    children: [p.imagen(await cartelPng(r, tipo), 567)],
   });
 
   // ---------- collage de fotos ----------
   // En cada grupo de seis: una grande con dos chicas al lado y debajo tres medianas. Si sobran menos
   // de seis, van de dos en dos o de tres en tres para que no queden huecos.
-  const sinRayas = { top: sinRaya, bottom: sinRaya, left: sinRaya, right: sinRaya, insideHorizontal: sinRaya, insideVertical: sinRaya };
   const MARGEN_FOTO = 30; // separación blanca entre fotos, en veinteavos de punto
   const pixeles = twips => Math.floor(twips / 15) - 4;
   const parrafoFoto = (datos, ancho, alto, despues = 0) => new Paragraph({
@@ -213,7 +228,7 @@ export async function descargarWord(r) {
     width: { size: ANCHO_TEXTO, type: WidthType.DXA },
     columnWidths: anchos,
     layout: TableLayoutType.FIXED,
-    borders: sinRayas,
+    borders: p.sinRayas,
     rows: [new TableRow({ cantSplit: true, children: celdas.map((hijos, i) => new TableCell({
       width: { size: anchos[i], type: WidthType.DXA },
       margins: { top: MARGEN_FOTO, bottom: MARGEN_FOTO, left: MARGEN_FOTO, right: MARGEN_FOTO },
@@ -242,13 +257,13 @@ export async function descargarWord(r) {
         parrafoFoto(await fotoDelCollage(b.blob, b.f, chica, altoChica), chica, altoChica)],
     ]);
   }
-  async function collage(fotos) {
+  p.collage = async fotos => {
     let resto = [];
     for (const f of fotos) {
       const dato = await leer('fotos', f.id);
       if (dato) resto.push({ f, blob: dato.blob });
     }
-    if (!resto.length) return [texto('No se subieron fotos.')];
+    if (!resto.length) return [p.texto('No se subieron fotos.')];
     const filas = [];
     while (resto.length) {
       if (resto.length >= 5) { filas.push(await filaGrande(resto.slice(0, 3))); resto = resto.slice(3); }
@@ -257,7 +272,7 @@ export async function descargarWord(r) {
     }
     // Un renglón mínimo entre filas para que Word no las junte en una sola tabla
     return filas.flatMap(f => [f, new Paragraph({ spacing: { before: 0, after: 0, line: 60, lineRule: 'exact' }, children: [] })]);
-  }
+  };
 
   // ---------- portada ----------
   // Los bloques azules salen de orilla a orilla como en el original (más anchos que los márgenes)
@@ -268,7 +283,7 @@ export async function descargarWord(r) {
     columnWidths: [anchoBloque],
     indent: { size: sangriaBloque, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    borders: { top: sinRaya, bottom: sinRaya, left: sinRaya, right: sinRaya, insideHorizontal: sinRaya, insideVertical: sinRaya },
+    borders: p.sinRayas,
     rows: [new TableRow({
       height: { value: alto, rule: HeightRule.EXACT },
       children: [new TableCell({
@@ -290,90 +305,132 @@ export async function descargarWord(r) {
     spacing: { after: 60 },
     children: [new TextRun({ text: t, color: 'FFFFFF' })],
   });
-  const logo = await logoEnRecuadro();
-  const evento = [r.evento, r.tema].filter(lleno).join(' ');
-  const servicio = `${diaSemana(r.fecha)} ${fechaCorta(r.fecha)}${r.turno ? ' · ' + r.turno : ''}`;
-  const portada = [
-    bloque(2160, [new Paragraph({ alignment: AlignmentType.CENTER, children: [imagen(logo, 280)] })]),
+  p.portada = async ({ evento, servicio, autores, equipos }) => [
+    bloque(2160, [new Paragraph({ alignment: AlignmentType.CENTER, children: [p.imagen(await logoEnRecuadro(), 280)] })]),
     new Paragraph({ spacing: { before: 280 }, children: [] }),
     tituloPortada(`${IGLESIA} reporte del ${MINISTERIO}`, 52, 360),
     ...(lleno(evento) ? [tituloPortada(evento)] : []),
     tituloPortada(servicio, 36, 280),
     bloque(6800, [
-      ...(lleno(r.autor) ? [blanco(r.autor)] : []),
+      ...autores.filter(lleno).map(blanco),
       blanco(MINISTERIO.toUpperCase()),
-      ...(lleno(r.equipo) ? [blanco(r.equipo)] : []),
+      ...equipos.filter(lleno).map(blanco),
     ], VerticalAlign.BOTTOM),
     new Paragraph({ spacing: { after: 0, line: 240 }, children: [new TextRun({ text: '', size: 2 })] }),
   ];
 
-  // ---------- síntesis para los líderes ----------
-  // Una sola hoja: lo que requiere atención y lo relevante de cada tema, para no leer el reporte completo
-  const { atencion, temas } = sintesis(r);
-  const chico = (t, opciones = {}) => new TextRun({ text: t, size: 20, ...opciones });
-  const cuadroAtencion = () => new Table({
+  // ---------- Visión y Misión, en su propia hoja antes de la síntesis ----------
+  p.hojaMision = () => [
+    p.negrita('Visión'), p.texto(VISION, { justificado: true }), p.negrita('Misión'),
+    ...MISION.flatMap(([nombre, t]) => [p.negrita(nombre), p.texto(t, { justificado: true })]),
+  ];
+
+  // ---------- síntesis: recuadro «Requiere atención» y un renglón por tema ----------
+  const rayaSuave = { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' };
+  p.cuadroAtencion = lineas => new Table({
     width: { size: ANCHO_TEXTO, type: WidthType.DXA },
     columnWidths: [ANCHO_TEXTO],
     layout: TableLayoutType.FIXED,
-    borders: { ...sinRayas, left: { style: BorderStyle.SINGLE, size: 24, color: 'A3392B' } },
+    borders: { ...p.sinRayas, left: { style: BorderStyle.SINGLE, size: 24, color: 'A3392B' } },
     rows: [new TableRow({ children: [new TableCell({
       width: { size: ANCHO_TEXTO, type: WidthType.DXA },
       shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FBEAE7' },
       margins: { top: 100, bottom: 100, left: 200, right: 160 },
       children: [
-        new Paragraph({ spacing: { after: 60 }, children: [chico('Requiere atención', { bold: true, color: 'A3392B' })] }),
-        ...atencion.map(t => new Paragraph({
+        new Paragraph({ spacing: { after: 60 }, children: [p.chico('Requiere atención', { bold: true, color: 'A3392B' })] }),
+        ...lineas.map(t => new Paragraph({
           spacing: { after: 40 },
           indent: { left: 240, hanging: 240 },
           tabStops: [{ type: TabStopType.LEFT, position: 240 }],
-          children: [chico('•\t' + t)],
+          children: [p.chico('•\t' + t)],
         })),
       ],
     })] })],
   });
   const anchoTema = 2300;
-  const rayaSuave = { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' };
-  const tablaTemas = () => new Table({
+  p.tablaTemas = temas => new Table({
     width: { size: ANCHO_TEXTO, type: WidthType.DXA },
     columnWidths: [anchoTema, ANCHO_TEXTO - anchoTema],
     layout: TableLayoutType.FIXED,
-    borders: { ...sinRayas, top: rayaSuave, bottom: rayaSuave, insideHorizontal: rayaSuave },
+    borders: { ...p.sinRayas, top: rayaSuave, bottom: rayaSuave, insideHorizontal: rayaSuave },
     rows: temas.map(t => new TableRow({ cantSplit: true, children: [
       new TableCell({
         width: { size: anchoTema, type: WidthType.DXA },
         margins: { top: 80, bottom: 80, left: 0, right: 120 },
-        children: [new Paragraph({ children: [chico(t.nombre, { bold: true, color: AZUL })] })],
+        children: [new Paragraph({ children: [p.chico(t.nombre, { bold: true, color: AZUL })] })],
       }),
       new TableCell({
         width: { size: ANCHO_TEXTO - anchoTema, type: WidthType.DXA },
         margins: { top: 80, bottom: 80, left: 0, right: 0 },
-        children: t.lineas.map(l => new Paragraph({ spacing: { after: 30 }, children: [chico(l)] })),
+        children: t.lineas.map(l => new Paragraph({ spacing: { after: 30 }, children: [p.chico(l)] })),
       }),
     ] })),
   });
-  const hojaSintesis = [
-    new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: 'SÍNTESIS DEL SERVICIO', font: LETRA_PORTADA, bold: true, size: 36, color: AZUL })] }),
-    parrafo([new TextRun({ text: [servicio, r.equipo].filter(lleno).join(' · '), color: '595959' })], { despues: 40 }),
-    parrafo([new TextRun({ text: 'Lo relevante de cada tema. El reporte detallado sigue en las páginas siguientes y las fotos están al final.', italics: true, size: 18, color: '595959' })], { despues: 200 }),
-    ...(atencion.length ? [cuadroAtencion(), espacio()] : []),
-    tablaTemas(),
-  ];
 
-  // ---------- Visión y Misión, en su propia hoja antes de la síntesis ----------
-  const hojaMision = [
-    negrita('Visión'), texto(VISION, { justificado: true }), negrita('Misión'),
-    ...MISION.flatMap(([nombre, t]) => [negrita(nombre), texto(t, { justificado: true })]),
+  // Franja azul que abre cada día en el documento unificado: «DÍA 2 DE 3 · SÁBADO 21/11/26 · MATUTINA»
+  p.franjaDia = (titulo, detalle) => new Table({
+    width: { size: ANCHO_TEXTO, type: WidthType.DXA },
+    columnWidths: [ANCHO_TEXTO],
+    layout: TableLayoutType.FIXED,
+    borders: p.sinRayas,
+    rows: [new TableRow({ cantSplit: true, children: [new TableCell({
+      width: { size: ANCHO_TEXTO, type: WidthType.DXA },
+      shading: { type: ShadingType.CLEAR, color: 'auto', fill: AZUL },
+      margins: { top: 160, bottom: 160, left: 240, right: 240 },
+      children: [
+        new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: titulo.toUpperCase(), font: LETRA_PORTADA, bold: true, size: 32, color: 'FFFFFF' })] }),
+        ...(lleno(detalle) ? [new Paragraph({ children: [new TextRun({ text: detalle, size: 20, color: 'FFFFFF' })] })] : []),
+      ],
+    })] })],
+  });
+
+  // Cada parte empieza en hoja nueva
+  p.hoja = (margen, children) => ({
+    properties: { page: { size: { width: 11906, height: 16838 }, margin: { ...margen, left: CM3, right: CM3 } } },
+    children,
+  });
+  p.documento = (titulo, sections) => new d.Document({
+    creator: MINISTERIO,
+    title: titulo,
+    styles: { default: { document: { run: { font: LETRA, size: 22 } } } },
+    sections,
+  });
+  return p;
+}
+
+// Lo propio de un servicio: su síntesis, su reporte detallado y sus fotos, cada parte en hojas aparte.
+// «abre» va arriba de la síntesis (en el unificado, la franja del día) y «dondeFotos» dice dónde está el collage.
+async function partesDelReporte(p, r, { abre = [], dondeFotos = 'al final', tituloFotos = 'FOTOS DEL SERVICIO' } = {}) {
+  const enUso = new Set(gruposDe(r).flatMap(g => g.items.map(([k]) => k)));
+  const renglones = lista => lista.filter(([k]) => enUso.has(k));
+  const columnaDia = columnaDe(r);
+  const tablaConteo = (lista, conTotal) => p.tabla(['Asistencia', columnaDia], [
+    ...renglones(lista).map(([k, t]) => [t, String(numero(r.conteos[k]))]),
+    ...(conTotal ? [[conTotal[0], String(conTotal[1])]] : []),
+  ]);
+  const servicio = servicioDe(r);
+
+  // ---------- síntesis para los líderes ----------
+  const { atencion, temas } = sintesis(r);
+  const hojaSintesis = [
+    ...abre,
+    p.encabezado('SÍNTESIS DEL SERVICIO'),
+    p.gris([servicio, r.equipo].filter(lleno).join(' · ')),
+    p.gris(`Lo relevante de cada tema. El reporte detallado sigue en las páginas siguientes y las fotos están ${dondeFotos}.`, { italics: true, size: 18 }, 200),
+    ...(atencion.length ? [p.cuadroAtencion(atencion), p.espacio()] : []),
+    p.tablaTemas(temas),
   ];
 
   // ---------- cuerpo ----------
   const fotos = fotosDelReporte(r);
-  const verFotos = referenciaFotos(fotos);
+  const verFotos = referenciaFotos(fotos, dondeFotos);
   const cuerpo = [];
-  const poner = (...piezas) => cuerpo.push(...piezas.flat());
+  const poner = (...piezasNuevas) => cuerpo.push(...piezasNuevas.flat());
+  const { negrita, texto, par, numerada, tabla, espacio } = p;
 
   poner(negrita(`Resumen ejecutivo ${[r.evento, r.tema].filter(lleno).join(' - ').toUpperCase()} - ${fechaCorta(r.fecha)}`.replace(/\s+/g, ' ')));
   if (lleno(r.tema)) poner(negrita('Tema: ' + r.tema.toUpperCase()));
-  poner(await cartel('general'));
+  poner(await p.cartel(r, 'general'));
 
   poner(tablaConteo(TABLA_GENERAL, ['Total asistencias', totalAsistencias(r)]), espacio());
   poner(tabla(['Desarrollo', columnaDia], [
@@ -387,7 +444,7 @@ export async function descargarWord(r) {
   poner(par('Supervisión General', r.supervision || '---'));
   poner(tabla(['Equipo de Servicio', columnaDia], [
     ['Estación 1', r.doctoras || '---'],
-    ...r.puestos.map(p => [p.nombre, p.persona || '---']),
+    ...r.puestos.map(x => [x.nombre, x.persona || '---']),
   ]), espacio());
 
   const marcados = r.asistencia.filter(s => s.estado);
@@ -402,9 +459,9 @@ export async function descargarWord(r) {
   const totalEstacion = renglones(TABLA_ESTACION).reduce((s, [k]) => s + numero(r.conteos[k]), 0);
   poner(negrita('Pacientes asistidos en la estación 1:'), tablaConteo(TABLA_ESTACION, ['Total', totalEstacion]), espacio());
 
-  poner(negrita('Asistencias dentro del templo:'), await cartel('templo'), tablaConteo(TABLA_TEMPLO), espacio());
+  poner(negrita('Asistencias dentro del templo:'), await p.cartel(r, 'templo'), tablaConteo(TABLA_TEMPLO), espacio());
 
-  // El día: recorrido, personas atendidas, mejoras, logros, versículos y fotos
+  // El día: recorrido, personas atendidas, mejoras, logros y versículos
   poner(negrita(`${diaSemana(r.fecha).toUpperCase()} ${fechaCorta(r.fecha)}${r.turno ? ' — ' + r.turno.toUpperCase() : ''}`, { antes: 240 }));
 
   const area = a => {
@@ -426,21 +483,21 @@ export async function descargarWord(r) {
   poner(revisadas(r.areasInternas).length ? revisadas(r.areasInternas).map(area) : [texto('Sin revisar.')]);
 
   poner(negrita('Datos de las personas asistidos, que se animaron a compartir sus datos:'));
-  poner(r.pacientes.length ? numerada(r.pacientes.map(p => [
-    p.nombre || 'Paciente sin nombre',
-    lleno(p.edad) ? p.edad + ' años' : '',
-    lleno(p.telefono) ? 'Tel: ' + p.telefono : '',
-    lleno(p.hora) ? 'Hora: ' + horaBonita(p.hora) : '',
-    lleno(p.doctora) ? 'Atendió: ' + p.doctora : '',
-    lleno(p.llegada) ? 'Cómo llegó: ' + p.llegada : '',
-    lleno(p.px) ? 'Px: ' + p.px : '',
-    lleno(p.dx) ? 'DX: ' + p.dx : '',
-    lleno(tratamiento(r, p.tx)) ? 'TX: ' + tratamiento(r, p.tx) : '',
-    lleno(p.evolucion) ? 'Evolución: ' + p.evolucion : '',
-    lleno(p.ministracion) ? 'Ministración: ' + p.ministracion : '',
-    lleno(p.ministradoPor) ? 'Le ministró: ' + p.ministradoPor : '',
-    lleno(p.ministracionNota) ? 'Cómo se le ministró: ' + p.ministracionNota : '',
-    verFotos(p.fotos) ? 'Fotos: ' + verFotos(p.fotos) : '',
+  poner(r.pacientes.length ? numerada(r.pacientes.map(x => [
+    x.nombre || 'Paciente sin nombre',
+    lleno(x.edad) ? x.edad + ' años' : '',
+    lleno(x.telefono) ? 'Tel: ' + x.telefono : '',
+    lleno(x.hora) ? 'Hora: ' + horaBonita(x.hora) : '',
+    lleno(x.doctora) ? 'Atendió: ' + x.doctora : '',
+    lleno(x.llegada) ? 'Cómo llegó: ' + x.llegada : '',
+    lleno(x.px) ? 'Px: ' + x.px : '',
+    lleno(x.dx) ? 'DX: ' + x.dx : '',
+    lleno(tratamiento(r, x.tx)) ? 'TX: ' + tratamiento(r, x.tx) : '',
+    lleno(x.evolucion) ? 'Evolución: ' + x.evolucion : '',
+    lleno(x.ministracion) ? 'Ministración: ' + x.ministracion : '',
+    lleno(x.ministradoPor) ? 'Le ministró: ' + x.ministradoPor : '',
+    lleno(x.ministracionNota) ? 'Cómo se le ministró: ' + x.ministracionNota : '',
+    verFotos(x.fotos) ? 'Fotos: ' + verFotos(x.fotos) : '',
   ]), 200) : [texto('Ninguna.')]);
 
   poner(negrita('Datos de personas con limitación psicomotriz y/o asistencia por bastón o sillas de ruedas que se animaron a compartir sus datos:'));
@@ -451,16 +508,16 @@ export async function descargarWord(r) {
   ]), 200) : [texto('Ninguna.')]);
 
   if (r.medicamentosActivos) {
-    const medicamentos = r.medicamentos.filter(p => lleno(p.nombre) || lleno(p.detalle));
+    const medicamentos = r.medicamentos.filter(x => lleno(x.nombre) || lleno(x.detalle));
     poner(par('Personas que solicitaron medicamentos en la estación 1', String(medicamentos.length)));
-    poner(numerada(medicamentos.map(p => [p.nombre, p.detalle].filter(lleno).join(' — '))));
+    poner(numerada(medicamentos.map(x => [x.nombre, x.detalle].filter(lleno).join(' — '))));
   }
   poner(par('Datos de niños extraviados', lleno(r.ninosDatos) ? r.ninosDatos : '0'));
 
   poner(negrita('Plan propuesto de mejoras para próximos eventos:'));
-  poner(r.mejoras.some(lleno) ? numerada(r.mejoras.filter(lleno)) : [ninguno()]);
+  poner(r.mejoras.some(lleno) ? numerada(r.mejoras.filter(lleno)) : [texto('Ninguno.')]);
   poner(negrita('Logros:'));
-  poner(r.logros.some(lleno) ? numerada(r.logros.filter(lleno)) : [ninguno()]);
+  poner(r.logros.some(lleno) ? numerada(r.logros.filter(lleno)) : [texto('Ninguno.')]);
 
   const versiculos = r.versiculos.filter(v => lleno(v.cita) || lleno(v.texto) || lleno(v.comentario));
   if (versiculos.length) {
@@ -473,30 +530,105 @@ export async function descargarWord(r) {
   }
 
   // ---------- fotos del servicio: todas juntas en hojas aparte ----------
-  const hojasFotos = [
-    new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: 'FOTOS DEL SERVICIO', font: LETRA_PORTADA, bold: true, size: 32, color: AZUL })] }),
-    ...await collage(fotos),
+  const hojasFotos = [p.encabezado(tituloFotos, 32, 160), ...await p.collage(fotos)];
+
+  return [
+    p.hoja(MARGEN_NORMAL, hojaSintesis),
+    p.hoja(MARGEN_NORMAL, cuerpo),
+    p.hoja(MARGEN_NORMAL, hojasFotos),
+  ];
+}
+
+// ---------- Un reporte solo ----------
+// Orden fijo: portada, Visión y Misión, síntesis, reporte detallado y fotos
+export async function descargarWord(r) {
+  const p = piezas(await cargarLibreria());
+  const documento = p.documento(nombreArchivo(r), [
+    p.hoja(MARGEN_PORTADA, await p.portada({
+      evento: [r.evento, r.tema].filter(lleno).join(' '),
+      servicio: servicioDe(r),
+      autores: [r.autor],
+      equipos: [r.equipo],
+    })),
+    p.hoja(MARGEN_NORMAL, p.hojaMision()),
+    ...await partesDelReporte(p, r),
+  ]);
+  descargar(await window.docx.Packer.toBlob(documento), nombreArchivo(r) + '.docx');
+}
+
+// ---------- Varios servicios en un solo documento (por ejemplo, los días de una conferencia) ----------
+export function nombreUnificado(reportes, evento) {
+  const lista = enOrden(reportes);
+  const fechas = lista[0].fecha === lista.at(-1).fecha ? lista[0].fecha : `${lista[0].fecha} al ${lista.at(-1).fecha}`;
+  return `Reporte unificado ${lleno(evento) ? evento.trim() + ' ' : ''}${fechas}`.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ');
+}
+
+// Portada, Visión y Misión y síntesis general una sola vez; después cada día completo, en orden de fecha
+export async function descargarWordUnificado(reportes, evento) {
+  const lista = enOrden(reportes);
+  const p = piezas(await cargarLibreria());
+  const primero = lista[0];
+  const ultimo = lista.at(-1);
+  const rango = primero.fecha === ultimo.fecha
+    ? `${diaSemana(primero.fecha)} ${fechaCorta(primero.fecha)}`
+    : `Del ${diaSemana(primero.fecha)} ${fechaCorta(primero.fecha)} al ${diaSemana(ultimo.fecha)} ${fechaCorta(ultimo.fecha)}`;
+  const cuantosServicios = `${lista.length} servicio${lista.length === 1 ? '' : 's'}`;
+
+  // ---------- síntesis general: los números de todos los días juntos y lo que requiere atención ----------
+  const enUso = new Set(lista.flatMap(r => gruposDe(r).flatMap(g => g.items.map(([k]) => k))));
+  const conteo = (r, k) => (k === 'medicamentos' && !r.medicamentosActivos ? 0 : numero(r.conteos[k]));
+  const filas = TABLA_GENERAL.filter(([k]) => enUso.has(k)).map(([k, t]) => {
+    const valores = lista.map(r => conteo(r, k));
+    return [t, ...valores.map(String), String(valores.reduce((a, b) => a + b, 0))];
+  });
+  const totales = lista.map(totalAsistencias);
+  const filaTotal = Object.assign(['Total asistencias', ...totales.map(String), String(totales.reduce((a, b) => a + b, 0))], { resaltada: true });
+  const etiqueta = r => (r.turno ? `${diaCorto(r)} (${r.turno.toLowerCase()})` : diaCorto(r));
+
+  const atencion = lista.flatMap(r => sintesis(r).atencion.map(t => `${etiqueta(r)}: ${t}`));
+  const porDia = lista.map(r => {
+    const c = cifras(r);
+    return {
+      nombre: etiqueta(r),
+      lineas: [
+        [r.evento, lleno(r.tema) ? 'Tema: ' + r.tema : ''].filter(lleno).join(' — '),
+        `${c.asistencias} asistencias · ${c.pacientes} pacientes con ficha · ${c.traslados} traslados · ${c.hallazgos} hallazgos`,
+        [lleno(r.supervision) ? 'Supervisión: ' + r.supervision : '', r.equipo ? 'Reporta: ' + r.equipo : ''].filter(Boolean).join(' · '),
+      ].filter(lleno),
+    };
+  });
+  const hojaGeneral = [
+    p.encabezado('SÍNTESIS GENERAL'),
+    p.gris([evento, rango, cuantosServicios].filter(lleno).join(' · ')),
+    p.gris('Los números de todos los servicios juntos. Después sigue cada día completo: su síntesis, su reporte detallado y sus fotos.', { italics: true, size: 18 }, 200),
+    p.tabla(['Asistencia', ...lista.map(columnaDe), 'Total'], [...filas, filaTotal]),
+    p.espacio(),
+    ...(atencion.length ? [p.cuadroAtencion(atencion), p.espacio()] : []),
+    p.tablaTemas(porDia),
   ];
 
-  // Cada parte empieza en hoja nueva: portada, Visión y Misión, síntesis, reporte detallado y fotos
-  const hoja = (margen, children) => ({
-    properties: { page: { size: { width: 11906, height: 16838 }, margin: { ...margen, left: CM3, right: CM3 } } },
-    children,
-  });
-  const normal = { top: 1200, bottom: 1134 };
-  const documento = new Document({
-    creator: MINISTERIO,
-    title: nombreArchivo(r),
-    styles: { default: { document: { run: { font: LETRA, size: 22 } } } },
-    sections: [
-      hoja({ top: 760, bottom: 600 }, portada),
-      hoja(normal, hojaMision),
-      hoja(normal, hojaSintesis),
-      hoja(normal, cuerpo),
-      hoja(normal, hojasFotos),
-    ],
-  });
+  // ---------- cada día, uno detrás de otro ----------
+  const dias = [];
+  for (const [i, r] of lista.entries()) {
+    dias.push(...await partesDelReporte(p, r, {
+      abre: [p.franjaDia(`Día ${i + 1} de ${lista.length} · ${servicioDe(r)}`,
+        [r.evento, r.tema].filter(lleno).join(' — ')), p.espacio()],
+      dondeFotos: `al final del ${diaCorto(r).toLowerCase()}`,
+      tituloFotos: `FOTOS DEL ${servicioDe(r).toUpperCase()}`,
+    }));
+  }
 
-  const blob = await Packer.toBlob(documento);
-  descargar(blob, nombreArchivo(r) + '.docx');
+  const titulo = nombreUnificado(lista, evento);
+  const documento = p.documento(titulo, [
+    p.hoja(MARGEN_PORTADA, await p.portada({
+      evento,
+      servicio: rango,
+      autores: [sinRepetir(lista.map(r => r.autor)).join(', ')],
+      equipos: [sinRepetir(lista.map(r => r.equipo)).join(' · ')],
+    })),
+    p.hoja(MARGEN_NORMAL, p.hojaMision()),
+    p.hoja(MARGEN_NORMAL, hojaGeneral),
+    ...dias,
+  ]);
+  descargar(await window.docx.Packer.toBlob(documento), titulo + '.docx');
 }

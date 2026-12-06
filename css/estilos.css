@@ -126,6 +126,20 @@ button { cursor: pointer; }
 .vacio { text-align: center; padding: 50px 10px; }
 .vacio h3 { font-weight: 500; font-size: 1.3rem; }
 .vacio p { color: var(--gris); }
+/* Unir varios reportes en un Word: se marcan tocándolos */
+.panel-unir { background: var(--papel); border-radius: 4px 14px 14px 14px; box-shadow: var(--sombra-papel); padding: 14px 16px; max-width: 620px; display: grid; gap: 10px; border-left: 4px solid var(--tinta); }
+.panel-unir h3 { font-size: 1.1rem; }
+.panel-unir p { margin: 0; font-size: .86rem; }
+.campo-evento { display: grid; gap: 4px; font-size: .82rem; font-weight: 600; color: var(--tinta); max-width: 420px; }
+.campo-evento input { padding: 8px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--campo); font: inherit; font-weight: 400; }
+.tilde { display: none; }
+.pila.uniendo .tilde {
+  display: grid; place-items: center; position: absolute; top: 34px; right: 12px; z-index: 1; width: 26px; height: 26px;
+  border-radius: 50%; border: 2px solid var(--linea); background: var(--papel); color: transparent; font-weight: 700; font-size: .85rem;
+}
+.pila.uniendo .hoja.marcada .tilde { background: var(--verde); border-color: var(--verde); color: #fff; }
+.pila.uniendo .hoja:not(.marcada) .papel { opacity: .55; }
+.pila.uniendo .hoja.marcada .papel { box-shadow: 0 0 0 2px var(--verde), var(--sombra-papel); }
 .respaldo { margin-top: 28px; padding-top: 14px; border-top: 1px dashed var(--linea); color: var(--gris); font-size: .86rem; }
 .respaldo p { margin: 0 0 10px; }
 
